@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Finance Dashboard</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  background: linear-gradient(to right, #eef2f3, #dfe9f3);
+}
+
+.card {
+  border-radius: 15px;
+}
+
+.card:hover {
+  transform: translateY(-5px);
+  transition: 0.3s;
+}
+
+.chart-box {
+  height: 300px;
+}
+
+footer {
+  margin-top: 50px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container py-4">
+
+<!-- HERO -->
+<div class="card shadow-lg p-4 mb-4 border-0">
+  <div class="row align-items-center">
+    <div class="col-md-7">
+      <h2 class="fw-bold text-primary">💰 Smart Finance Dashboard</h2>
+      <p class="text-muted">Track your income, expenses and insights in one place.</p>
+      <button class="btn btn-primary" onclick="window.scrollTo(0,600)">Explore Dashboard</button>
+      <a href="{% url 'logout' %}" class="btn btn-outline-secondary">Logout</a>
+    </div>
+    <div class="col-md-5 text-center">
+      <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" width="150">
+    </div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<div class="d-flex justify-content-between align-items-center mb-4 p-3 bg-white shadow rounded">
+  <h4 class="text-primary m-0">📊 Finance Dashboard</h4>
+  <select id="role" class="form-select w-auto">
+    <option value="viewer">Viewer</option>
+    <option value="admin">Admin</option>
+  </select>
+</div>
+
+<!-- SUMMARY -->
+<div class="row mb-4 text-center">
+  <div class="col-md-4">
+    <div class="card p-3 shadow">
+      <h6>Total Balance</h6>
+      <h3 id="balance"></h3>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-3 shadow">
+      <h6>Total Income</h6>
+      <h3 id="income"></h3>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-3 shadow">
+      <h6>Total Expense</h6>
+      <h3 id="expense"></h3>
+    </div>
+  </div>
+</div>
+
+<!-- CHARTS -->
+<div class="row mb-4">
+  <div class="col-md-6">
+    <div class="card p-3 shadow">
+      <h6>Balance Trend</h6>
+      <div class="chart-box">
+        <canvas id="lineChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card p-3 shadow">
+      <h6>Spending Breakdown</h6>
+      <div class="chart-box">
+        <canvas id="pieChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- INSIGHTS -->
+<div class="card p-3 shadow mb-4">
+  <h5>Insights</h5>
+  <ul id="insights"></ul>
+</div>
+
+<!-- FILTERS -->
+<div class="row mb-3">
+  <div class="col-md-4">
+    <input id="search" class="form-control" placeholder="Search category">
+  </div>
+
+  <div class="col-md-2">
+    <select id="filter" class="form-select">
+      <option value="all">All</option>
+      <option value="income">Income</option>
+      <option value="expense">Expense</option>
+    </select>
+  </div>
+
+  <div class="col-md-2">
+    <select id="sort" class="form-select">
+      <option value="new">Newest</option>
+      <option value="old">Oldest</option>
+      <option value="high">High Amount</option>
+      <option value="low">Low Amount</option>
+    </select>
+  </div>
+
+  <div class="col-md-2">
+    <button id="addBtn" class="btn btn-primary w-100 d-none">Add</button>
+  </div>
+</div>
+
+<!-- TABLE -->
+<div class="table-responsive">
+<table class="table table-bordered table-striped">
+<thead class="table-dark">
+<tr>
+<th>Date</th>
+<th>Category</th>
+<th>Amount</th>
+<th>Type</th>
+<th>Action</th>
+
+</tr>
+</thead>
+<tbody id="table"></tbody>
+</table>
+</div>
+
+</div>
+
+<!-- MODAL -->
+<div class="modal fade" id="transactionModal">
+  <div class="modal-dialog">
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h5>Add Transaction</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+        <input type="date" id="tDate" class="form-control mb-2">
+        <input type="text" id="tCategory" class="form-control mb-2" placeholder="Category">
+        <input type="number" id="tAmount" class="form-control mb-2" placeholder="Amount">
+        <select id="tType" class="form-select">
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+        </select>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-success" id="saveTransaction">Save</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer class="bg-dark text-white text-center p-3">
+  <p>© 2026 Finance Dashboard | Designed by You 💙</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+
+<script>
+
+let editIndex = -1;
+
+document.addEventListener("DOMContentLoaded", function () {
+
+let defaultData = [
+{date:'2026-03-01',category:'Salary',amount:5000,type:'income'},
+{date:'2026-03-05',category:'Food',amount:2000,type:'expense'},
+{date:'2026-03-10',category:'Shopping',amount:1500,type:'expense'},
+{date:'2026-03-15',category:'Freelance',amount:3000,type:'income'}
+];
+
+// ✅ MAKE GLOBAL
+window.transactions = JSON.parse(localStorage.getItem('data')) || defaultData;
+
+const modal = new bootstrap.Modal(document.getElementById('transactionModal'));
+
+const incomeEl = document.getElementById('income');
+const expenseEl = document.getElementById('expense');
+const balanceEl = document.getElementById('balance');
+const table = document.getElementById('table');
+const search = document.getElementById('search');
+const filter = document.getElementById('filter');
+const sort = document.getElementById('sort');
+const role = document.getElementById('role');
+const addBtn = document.getElementById('addBtn');
+const insightsEl = document.getElementById('insights');
+
+function save(){
+localStorage.setItem('data',JSON.stringify(transactions));
+}
+
+function summary(){
+let income=0,expense=0;
+
+transactions.forEach(t=>{
+if(t.type==='income') income+=t.amount;
+else expense+=t.amount;
+});
+
+incomeEl.innerText='₹'+income;
+expenseEl.innerText='₹'+expense;
+balanceEl.innerText='₹'+(income-expense);
+}
+
+function renderTable(){
+
+let data = transactions.filter(t =>
+(filter.value === 'all' || t.type === filter.value) &&
+t.category.toLowerCase().includes(search.value.toLowerCase())
+);
+
+if(sort.value==='new') data.sort((a,b)=>new Date(b.date)-new Date(a.date));
+if(sort.value==='old') data.sort((a,b)=>new Date(a.date)-new Date(b.date));
+if(sort.value==='high') data.sort((a,b)=>b.amount-a.amount);
+if(sort.value==='low') data.sort((a,b)=>a.amount-b.amount);
+
+table.innerHTML = data.length ?
+data.map((t)=>`
+<tr>
+<td>${t.date}</td>
+<td>${t.category}</td>
+<td>₹${t.amount}</td>
+<td>${t.type}</td>
+
+<td>
+<button class="btn btn-sm btn-warning me-1"
+onclick="editTransaction(${transactions.indexOf(t)})">
+Edit
+</button>
+
+<button class="btn btn-sm btn-danger"
+onclick="deleteTransaction(${transactions.indexOf(t)})">
+Delete
+</button>
+</td>
+
+</tr>
+`).join('')
+:
+`<tr><td colspan="5" class="text-center text-muted">No Data</td></tr>`;
+}
+
+// CHARTS
+function charts(){
+
+const lineCtx = document.getElementById('lineChart').getContext('2d');
+const pieCtx = document.getElementById('pieChart').getContext('2d');
+
+if(window.lineChartInstance) window.lineChartInstance.destroy();
+if(window.pieChartInstance) window.pieChartInstance.destroy();
+
+window.lineChartInstance = new Chart(lineCtx,{
+type:'line',
+data:{
+labels: transactions.map(t=>t.date),
+datasets:[{
+label:'Amount',
+data: transactions.map(t=>t.amount)
+}]
+}
+});
+
+let exp={};
+
+transactions.forEach(t=>{
+if(t.type==='expense'){
+exp[t.category]=(exp[t.category]||0)+t.amount;
+}
+});
+
+window.pieChartInstance = new Chart(pieCtx,{
+type:'pie',
+data:{
+labels:Object.keys(exp),
+datasets:[{
+data:Object.values(exp)
+}]
+}
+});
+}
+
+// INSIGHTS
+// function insights(){
+
+// let exp={};
+
+// transactions.forEach(t=>{
+// if(t.type==='expense'){
+// exp[t.category]=(exp[t.category]||0)+t.amount;
+// }
+// });
+
+// let highest = Object.keys(exp).length
+// ? Object.keys(exp).reduce((a,b)=>exp[a]>exp[b]?a:b)
+// : 'None';
+
+// let thisMonth=0,lastMonth=0;
+
+// transactions.forEach(t=>{
+// let m=new Date(t.date).getMonth();
+// if(m===2) thisMonth+=t.amount;
+// if(m===1) lastMonth+=t.amount;
+// });
+
+// insightsEl.innerHTML = `
+// <li>💰 Highest Spending: <b>${highest}</b></li>
+// <li>📊 Total Transactions: <b>${transactions.length}</b></li>
+// <li>📅 Monthly: ₹${thisMonth} vs ₹${lastMonth}</li>
+// `;
+// }
+function insights(){
+
+let exp={};
+
+transactions.forEach(t=>{
+if(t.type==='expense'){
+exp[t.category]=(exp[t.category]||0)+t.amount;
+}
+});
+
+let highest = Object.keys(exp).length
+? Object.keys(exp).reduce((a,b)=>exp[a]>exp[b]?a:b)
+: 'None';
+
+// ✅ FIXED MONTH LOGIC
+let now = new Date();
+let currentMonth = now.getMonth();
+let currentYear = now.getFullYear();
+
+let lastMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+let lastMonthYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+
+let thisMonthTotal = 0;
+let lastMonthTotal = 0;
+
+transactions.forEach(t=>{
+let d = new Date(t.date);
+
+if(d.getMonth() === currentMonth && d.getFullYear() === currentYear){
+thisMonthTotal += t.amount;
+}
+
+if(d.getMonth() === lastMonth && d.getFullYear() === lastMonthYear){
+lastMonthTotal += t.amount;
+}
+});
+
+insightsEl.innerHTML = `
+<li>💰 Highest Spending: <b>${highest}</b></li>
+<li>📊 Total Transactions: <b>${transactions.length}</b></li>
+<li>📅 Monthly: ₹${thisMonthTotal} vs ₹${lastMonthTotal}</li>
+`;
+}
+// ROLE
+role.onchange = ()=> addBtn.classList.toggle('d-none', role.value!=='admin');
+
+// ADD BUTTON
+// addBtn.onclick = ()=>{
+// editIndex = -1;
+// modal.show();
+// };
+
+
+addBtn.onclick = () => {
+
+editIndex = -1; // reset edit mode
+
+// ✅ CLEAR FORM BEFORE OPEN
+tDate.value = '';
+tCategory.value = '';
+tAmount.value = '';
+tType.value = 'income';
+
+modal.show();
+};
+// SAVE (ADD + EDIT)
+
+document.getElementById('saveTransaction').onclick = function(){
+
+if(!tDate.value || !tCategory.value || !tAmount.value){
+alert("Fill all fields");
+return;
+}
+
+if(editIndex !== -1){
+transactions[editIndex] = {
+date:tDate.value,
+category:tCategory.value,
+amount:+tAmount.value,
+type:tType.value
+};
+editIndex = -1;
+}else{
+transactions.unshift({
+date:tDate.value,
+category:tCategory.value,
+amount:+tAmount.value,
+type:tType.value
+});
+}
+
+save();
+init();
+modal.hide();
+
+// ✅ RESET FORM (IMPORTANT)
+tDate.value = '';
+tCategory.value = '';
+tAmount.value = '';
+tType.value = 'income';
+};
+
+// document.getElementById('saveTransaction').onclick = function(){
+
+// if(!tDate.value || !tCategory.value || !tAmount.value){
+// alert("Fill all fields");
+// return;
+// }
+
+// if(editIndex !== -1){
+// transactions[editIndex] = {
+// date:tDate.value,
+// category:tCategory.value,
+// amount:+tAmount.value,
+// type:tType.value
+// };
+// editIndex = -1;
+
+// }else{
+// transactions.unshift({
+// date:tDate.value,
+// category:tCategory.value,
+// amount:+tAmount.value,
+// type:tType.value
+// });
+// }
+
+// save();
+// init();
+// modal.hide();
+// };
+
+// EVENTS
+search.oninput = renderTable;
+filter.onchange = renderTable;
+sort.onchange = renderTable;
+
+// INIT
+function init(){
+summary();
+renderTable();
+charts();
+insights();
+}
+
+init();
+
+// ✅ 🔥 MAKE FUNCTIONS GLOBAL (FIX FOR YOUR ERROR)
+window.renderTable = renderTable;
+window.summary = summary;
+window.charts = charts;
+window.insights = insights;
+
+// ✅ EDIT
+window.editTransaction = function(index){
+
+let t = transactions[index];
+
+tDate.value = t.date;
+tCategory.value = t.category;
+tAmount.value = t.amount;
+tType.value = t.type;
+
+editIndex = index;
+
+modal.show();
+};
+
+// ✅ DELETE (NO ERROR + NO RELOAD)
+window.deleteTransaction = function(index){
+
+if(confirm("Are you sure you want to delete this transaction?")){
+
+transactions.splice(index, 1);
+
+localStorage.setItem('data', JSON.stringify(transactions));
+
+// instant UI update
+renderTable();
+summary();
+charts();
+insights();
+
+}
+};
+
+});
+
+</script>
+
+
+
+</body>
+</html>
